@@ -28,7 +28,9 @@ from collections.abc import Sequence
 import csv
 import dataclasses
 import datetime
+import itertools
 import json
+import re
 from typing import Any
 
 try:
@@ -207,7 +209,7 @@ TAX_YEAR_RATES: dict[str, dict[str, Any]] = {
             "plan1": (24990.0, 0.09),
             "plan2": (27295.0, 0.09),
             "plan4": (31395.0, 0.09),
-            "plan5": (25000.0, 0.09),
+            "plan5": (25000.0, 0.0),
         },
     },
     "2025-26": {
@@ -227,7 +229,7 @@ TAX_YEAR_RATES: dict[str, dict[str, Any]] = {
             "plan1": (26065.0, 0.09),
             "plan2": (28470.0, 0.09),
             "plan4": (32745.0, 0.09),
-            "plan5": (25000.0, 0.09),
+            "plan5": (25000.0, 0.0),
         },
     },
     "2026-27": {
@@ -256,13 +258,24 @@ TAX_YEAR_RATES: dict[str, dict[str, Any]] = {
 
 def _resolve_tax_year_rates(tax_year: str) -> tuple[dict[str, Any], list[str]]:
   """Returns year-specific tax rate tables and any fallback warnings."""
-  normalized = str(tax_year).strip()
+  normalized = re.sub(r"[/–—]", "-", str(tax_year).strip())
   if normalized in TAX_YEAR_RATES:
     return TAX_YEAR_RATES[normalized], []
-  fallback_year = "2026-27" if normalized > "2026-27" else "2025-26"
+  m = re.fullmatch(r"(\d{4})-(\d{2})", normalized)
+  if m:
+    start_year = int(m.group(1))
+    if start_year < 2024:
+      fallback_year = "2024-25"
+    elif start_year > 2026:
+      fallback_year = "2026-27"
+    else:
+      fallback_year = "2025-26"
+  else:
+    fallback_year = "2025-26"
   return TAX_YEAR_RATES[fallback_year], [
-      f"Unrecognised tax year '{normalized}'; falling back to {fallback_year}"
-      " dividend rates, Scottish bands, and Student Loan thresholds."
+      f"Unrecognised tax year '{str(tax_year).strip()}'; falling back to"
+      f" {fallback_year} dividend rates, Scottish bands, and Student Loan"
+      " thresholds."
   ]
 
 
@@ -303,86 +316,20 @@ def _compute_dividend_tax(
   return dividend_tax
 
 
-def _compute_per_source_ftcr(
-    foreign_sources: Sequence[dict[str, Any]],
+def _score_ftcr_order(
+    order: Sequence[dict[str, Any]],
     div_total_after_pa: float,
     base_cursor: float,
     extended_basic_limit: float,
     extended_higher_limit: float,
     div_rates: dict[str, float],
-) -> tuple[float, list[dict[str, Any]], list[str]]:
-  """Computes per-country/source FTCR per TIOPA 2010 s.36 and HMRC HS263.
-
-  Uses beneficial ordering (HMRC INTM165050): UK dividends and 0%-credit
-  foreign sources sit at the bottom of the dividend stack (absorbing any
-  remaining PA, the £500 Dividend Allowance, and lower bands first). Sources
-  with positive eligible credit are evaluated from highest effective foreign
-  credit rate descending against the top slice of the dividend stack.
-
-  Note: Inside the £100k-£125,140 Personal Allowance taper zone, full HS263
-  Working Sheet 1 also captures PA restoration when removing a foreign source.
-  Capping against UK dividend tax only is conservative (never overclaims) and
-  never binds for standard US 15% W-8BEN dividends because higher/additional
-  dividend rates (33.75%-39.35%) exceed 15%.
-  """
-  if not foreign_sources:
-    return 0.0, [], []
-
-  prepared: list[dict[str, Any]] = []
-  source_warnings: list[str] = []
-
-  for item in foreign_sources:
-    country = str(item.get("country", "USA")).strip().upper() or "UNKNOWN"
-    gross = max(0.0, float(item.get("gross_gbp", 0.0)))
-    withheld = max(0.0, float(item.get("foreign_tax_withheld_gbp", 0.0)))
-    raw_cap = item.get("treaty_rate_cap", 0.15)
-    treaty_cap = None if raw_cap is None else max(0.0, float(raw_cap))
-
-    if treaty_cap is not None:
-      max_treaty_credit = gross * treaty_cap
-      eligible_credit = min(withheld, max_treaty_credit)
-      if gross > 0 and withheld > max_treaty_credit + 1e-6:
-        if country in ("USA", "US"):
-          source_warnings.append(
-              f"Foreign dividend tax withheld for {country}"
-              f" (\\£{withheld:,.2f}) exceeds the {treaty_cap * 100:.0f}%"
-              " US-UK treaty rate. HMRC caps Foreign Tax Credit Relief at"
-              f" {treaty_cap * 100:.0f}%—ensure a valid W-8BEN is on file with"
-              " your equity broker."
-          )
-        else:
-          source_warnings.append(
-              f"Foreign dividend tax withheld for {country}"
-              f" (\\£{withheld:,.2f}) exceeds the {treaty_cap * 100:.0f}%"
-              " Double Taxation Agreement cap. HMRC restricts Foreign Tax"
-              f" Credit Relief to {treaty_cap * 100:.0f}%; reclaim excess"
-              " withholding from the overseas tax authority."
-          )
-    else:
-      eligible_credit = withheld
-
-    eff_rate = (eligible_credit / gross) if gross > 0 else 0.0
-    prepared.append({
-        "country": country,
-        "gross_gbp": gross,
-        "foreign_tax_withheld_gbp": withheld,
-        "treaty_rate_cap": treaty_cap,
-        "eligible_foreign_credit_gbp": eligible_credit,
-        "eff_rate": eff_rate,
-    })
-
-  positive = sorted(
-      [s for s in prepared if s["eligible_foreign_credit_gbp"] > 0],
-      key=lambda s: s["eff_rate"],
-      reverse=True,
-  )
-  zero_credit = [s for s in prepared if s["eligible_foreign_credit_gbp"] <= 0]
-
+) -> tuple[float, list[dict[str, Any]], float]:
+  """Evaluates one top-slice stacking order for positive-credit sources."""
   remaining_stack = max(0.0, div_total_after_pa)
   breakdown: list[dict[str, Any]] = []
   total_ftcr = 0.0
 
-  for s in positive:
+  for s in order:
     slice_amt = min(s["gross_gbp"], remaining_stack)
     tax_with = _compute_dividend_tax(
         remaining_stack,
@@ -416,18 +363,149 @@ def _compute_per_source_ftcr(
         "ftcr_claimed_gbp": ftcr_allowed,
     })
 
+  return round(total_ftcr, 2), breakdown, remaining_stack
+
+
+def _compute_per_source_ftcr(
+    foreign_sources: Sequence[dict[str, Any]],
+    div_total_after_pa: float,
+    base_cursor: float,
+    extended_basic_limit: float,
+    extended_higher_limit: float,
+    div_rates: dict[str, float],
+) -> tuple[float, list[dict[str, Any]], list[str]]:
+  """Computes per-country/source FTCR per TIOPA 2010 s.36 and HMRC HS263.
+
+  Uses beneficial ordering (HMRC INTM165050): starts from highest effective
+  foreign credit rate descending; when 2-6 positive-credit sources exist,
+  evaluates permutations to avoid stranding a smaller source in the £500
+  Dividend Allowance or basic band (ties preserve highest-rate-first order).
+  Zero-credit sources sit below positive sources and still report their
+  marginal UK dividend tax attributable with £0.00 FTCR claimed.
+
+  Note: Inside the £100k-£125,140 Personal Allowance taper zone, full HS263
+  Working Sheet 1 also captures PA restoration when removing a foreign source.
+  Capping against UK dividend tax only is conservative (never overclaims) and
+  never binds for standard US 15% W-8BEN dividends because higher/additional
+  dividend rates (33.75%-39.35%) exceed 15%.
+  """
+  if not foreign_sources:
+    return 0.0, [], []
+
+  prepared: list[dict[str, Any]] = []
+  source_warnings: list[str] = []
+
+  for item in foreign_sources:
+    country = str(item.get("country", "USA")).strip().upper() or "UNKNOWN"
+    gross = max(0.0, float(item.get("gross_gbp", 0.0)))
+    withheld = max(0.0, float(item.get("foreign_tax_withheld_gbp", 0.0)))
+    raw_cap = item.get("treaty_rate_cap", 0.15)
+    treaty_cap = None if raw_cap is None else max(0.0, float(raw_cap))
+
+    if treaty_cap is not None:
+      max_treaty_credit = gross * treaty_cap
+      eligible_credit = min(withheld, max_treaty_credit)
+      # Allow small FX rounding tolerance (max 5p or 0.5%) before warning.
+      warning_tolerance = max(0.05, gross * 0.005)
+      if gross > 0 and withheld > max_treaty_credit + warning_tolerance:
+        if country in ("USA", "US"):
+          source_warnings.append(
+              f"Foreign dividend tax withheld for {country}"
+              f" (\\£{withheld:,.2f}) exceeds the {treaty_cap * 100:.0f}%"
+              " US-UK treaty rate. HMRC caps Foreign Tax Credit Relief at"
+              f" {treaty_cap * 100:.0f}%—ensure a valid W-8BEN is on file with"
+              " your equity broker."
+          )
+        else:
+          source_warnings.append(
+              f"Foreign dividend tax withheld for {country}"
+              f" (\\£{withheld:,.2f}) exceeds the {treaty_cap * 100:.0f}%"
+              " Double Taxation Agreement cap. HMRC restricts Foreign Tax"
+              f" Credit Relief to {treaty_cap * 100:.0f}%; reclaim excess"
+              " withholding from the overseas tax authority."
+          )
+    else:
+      eligible_credit = withheld
+
+    eff_rate = (eligible_credit / gross) if gross > 0 else 0.0
+    prepared.append({
+        "country": country,
+        "gross_gbp": gross,
+        "foreign_tax_withheld_gbp": withheld,
+        "treaty_rate_cap": treaty_cap,
+        "eligible_foreign_credit_gbp": eligible_credit,
+        "eff_rate": eff_rate,
+    })
+
+  positive_sorted = sorted(
+      [s for s in prepared if s["eligible_foreign_credit_gbp"] > 0],
+      key=lambda s: s["eff_rate"],
+      reverse=True,
+  )
+  zero_credit = [s for s in prepared if s["eligible_foreign_credit_gbp"] <= 0]
+
+  best_ftcr, breakdown, remaining_stack = _score_ftcr_order(
+      positive_sorted,
+      div_total_after_pa,
+      base_cursor,
+      extended_basic_limit,
+      extended_higher_limit,
+      div_rates,
+  )
+  if 1 < len(positive_sorted) <= 6:
+    for perm in itertools.permutations(positive_sorted):
+      perm_ftcr, perm_breakdown, perm_rem = _score_ftcr_order(
+          perm,
+          div_total_after_pa,
+          base_cursor,
+          extended_basic_limit,
+          extended_higher_limit,
+          div_rates,
+      )
+      if perm_ftcr > best_ftcr:
+        best_ftcr = perm_ftcr
+        breakdown = perm_breakdown
+        remaining_stack = perm_rem
+
   for s in zero_credit:
+    slice_amt = min(s["gross_gbp"], remaining_stack)
+    tax_with = _compute_dividend_tax(
+        remaining_stack,
+        base_cursor,
+        extended_basic_limit,
+        extended_higher_limit,
+        div_rates,
+    )
+    tax_without = _compute_dividend_tax(
+        remaining_stack - slice_amt,
+        base_cursor,
+        extended_basic_limit,
+        extended_higher_limit,
+        div_rates,
+    )
+    uk_tax_attributable = round(max(0.0, tax_with - tax_without), 2)
+    remaining_stack = max(0.0, remaining_stack - slice_amt)
     breakdown.append({
         "country": s["country"],
         "gross_gbp": round(s["gross_gbp"], 2),
         "foreign_tax_withheld_gbp": round(s["foreign_tax_withheld_gbp"], 2),
         "treaty_rate_cap": s["treaty_rate_cap"],
         "eligible_foreign_credit_gbp": 0.0,
-        "uk_dividend_tax_attributable_gbp": 0.0,
+        "uk_dividend_tax_attributable_gbp": uk_tax_attributable,
         "ftcr_claimed_gbp": 0.0,
     })
 
-  return round(total_ftcr, 2), breakdown, source_warnings
+  max_total_div_tax = round(
+      _compute_dividend_tax(
+          div_total_after_pa,
+          base_cursor,
+          extended_basic_limit,
+          extended_higher_limit,
+          div_rates,
+      ),
+      2,
+  )
+  return round(min(best_ftcr, max_total_div_tax), 2), breakdown, source_warnings
 
 PENSION_STANDARD_AA = 60000.0
 PENSION_THRESHOLD_INCOME_LIMIT = 200000.0
@@ -937,8 +1015,14 @@ def calculate_self_assessment(data: dict[str, Any]) -> dict[str, Any]:
       + (unearned_income if unearned_income > 2000.0 else 0.0)
   )
   gross_student_loan = 0.0
+  student_loan_warnings: list[str] = []
   if student_loan_plan in plan_thresholds:
     thresh, sl_rate = plan_thresholds[student_loan_plan]
+    if student_loan_plan == "plan5" and sl_rate == 0.0:
+      student_loan_warnings.append(
+          "Plan 5 student loan repayments commence in April 2026 (2026-27 tax"
+          f" year); \\£0.00 repayment due for {tax_year}."
+      )
     gross_student_loan += max(0.0, (sl_assessable_income - thresh) * sl_rate)
   if postgrad_loan:
     gross_student_loan += max(0.0, (sl_assessable_income - 21000.0) * 0.06)
@@ -1023,7 +1107,7 @@ def calculate_self_assessment(data: dict[str, Any]) -> dict[str, Any]:
       else 0.0
   )
 
-  warnings: list[str] = list(year_warnings)
+  warnings: list[str] = list(year_warnings) + student_loan_warnings
   if late_april_rsu_pay > 0:
     warnings.append(
         "Included 1 March - 5 April RSU vest income from the late-April"
@@ -1141,13 +1225,21 @@ def format_markdown_report(res: dict[str, Any]) -> str:
   opt = res["optimiser"]
 
   ftcr_breakdown = tax.get("foreign_dividend_ftcr_breakdown", [])
-  if len(ftcr_breakdown) > 1:
+  is_single_us_15_cap = (
+      len(ftcr_breakdown) == 1
+      and ftcr_breakdown[0]["country"] in ("USA", "US")
+      and ftcr_breakdown[0]["treaty_rate_cap"] == 0.15
+  )
+  show_per_country = bool(ftcr_breakdown) and not is_single_us_15_cap
+  if show_per_country:
+    foreign_div_label = "Foreign Dividends (SA106, GBP)"
     ftcr_row = (
         "| Less: Foreign Tax Credit Relief (SA106 per-country) |"
         f" -\\£{tax['foreign_tax_credit_relief_gbp']:,.2f} | Per-source HS263"
         " cap |"
     )
   else:
+    foreign_div_label = "Foreign Dividends (US Equity in GBP)"
     ftcr_row = (
         "| Less: Foreign Tax Credit Relief (15% max) |"
         f" -\\£{tax['foreign_tax_credit_relief_gbp']:,.2f} | SA106 US W-8BEN"
@@ -1200,7 +1292,7 @@ def format_markdown_report(res: dict[str, Any]) -> str:
           " Dividends Box 4 |"
       ),
       (
-          "| Foreign Dividends (US Equity in GBP) |"
+          f"| {foreign_div_label} |"
           f" \\£{inc['foreign_dividends_gbp']:,.2f} | SA106 Foreign Dividends |"
       ),
       (
@@ -1285,7 +1377,7 @@ def format_markdown_report(res: dict[str, Any]) -> str:
       ),
       "",
   ]
-  if len(ftcr_breakdown) > 1:
+  if show_per_country:
     lines.extend(["### SA106 Per-Country FTCR Breakdown", ""])
     for src in ftcr_breakdown:
       cap_note = (

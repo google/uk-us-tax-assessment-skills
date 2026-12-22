@@ -301,6 +301,11 @@ class UkTaxCalculatorTest(absltest.TestCase):
     tax = res["tax_breakdown"]
     self.assertAlmostEqual(tax["foreign_tax_credit_relief_gbp"], 150.00)
     self.assertLen(tax["foreign_dividend_ftcr_breakdown"], 2)
+    irl_row = next(
+        r for r in tax["foreign_dividend_ftcr_breakdown"] if r["country"] == "IRL"
+    )
+    self.assertAlmostEqual(irl_row["uk_dividend_tax_attributable_gbp"], 1770.75)
+    self.assertAlmostEqual(irl_row["ftcr_claimed_gbp"], 0.00)
     self.assertTrue(any("W-8BEN" in w for w in res["warnings"]))
     report = uk_tax_calculator.format_markdown_report(res)
     self.assertIn("SA106 Per-Country FTCR Breakdown", report)
@@ -372,6 +377,145 @@ class UkTaxCalculatorTest(absltest.TestCase):
               "foreign_tax_withheld_gbp": 15.0,
           }],
       })
+
+  def test_plan5_student_loan_starts_in_2026_27(self):
+    for ty in ("2024-25", "2025-26"):
+      res = uk_tax_calculator.calculate_self_assessment({
+          "tax_year": ty,
+          "region": "ruk",
+          "p60_pay": 50000.0,
+          "student_loan_plan": "plan5",
+      })
+      self.assertAlmostEqual(
+          res["tax_breakdown"]["student_loan_balancing_payment_gbp"], 0.00
+      )
+      self.assertTrue(any("Plan 5" in w for w in res["warnings"]))
+    res_2627 = uk_tax_calculator.calculate_self_assessment({
+        "tax_year": "2026-27",
+        "region": "ruk",
+        "p60_pay": 50000.0,
+        "student_loan_plan": "plan5",
+    })
+    self.assertAlmostEqual(
+        res_2627["tax_breakdown"]["student_loan_balancing_payment_gbp"], 2250.00
+    )
+
+  def test_optimal_ftcr_ordering_across_dividend_allowance(self):
+    # £60k higher-rate taxpayer (2025-26): £1,000 USA (15%, £150) + £500 JPN
+    # (10%, £50). Putting JPN on top yields £50 + £150 = £200 FTCR (greedy
+    # highest-rate-first would strand JPN in the £500 allowance for £150).
+    res = uk_tax_calculator.calculate_self_assessment({
+        "tax_year": "2025-26",
+        "region": "ruk",
+        "p60_pay": 60000.0,
+        "foreign_dividend_sources": [
+            {
+                "country": "USA",
+                "gross_gbp": 1000.0,
+                "foreign_tax_withheld_gbp": 150.0,
+                "treaty_rate_cap": 0.15,
+            },
+            {
+                "country": "JPN",
+                "gross_gbp": 500.0,
+                "foreign_tax_withheld_gbp": 50.0,
+                "treaty_rate_cap": 0.10,
+            },
+        ],
+    })
+    self.assertAlmostEqual(
+        res["tax_breakdown"]["foreign_tax_credit_relief_gbp"], 200.00
+    )
+
+  def test_single_non_us_and_uncapped_markdown_labels_and_warnings(self):
+    res_che = uk_tax_calculator.calculate_self_assessment({
+        "tax_year": "2025-26",
+        "region": "ruk",
+        "p60_pay": 150000.0,
+        "foreign_dividend_sources": [{
+            "country": "CHE",
+            "gross_gbp": 1000.0,
+            "foreign_tax_withheld_gbp": 250.0,
+            "treaty_rate_cap": 0.10,
+        }],
+    })
+    report_che = uk_tax_calculator.format_markdown_report(res_che)
+    self.assertIn("Foreign Dividends (SA106, GBP)", report_che)
+    self.assertIn("SA106 Per-Country FTCR Breakdown", report_che)
+    self.assertNotIn("US W-8BEN credit", report_che)
+    self.assertTrue(
+        any("Double Taxation Agreement cap" in w for w in res_che["warnings"])
+    )
+
+    res_uncapped = uk_tax_calculator.calculate_self_assessment({
+        "tax_year": "2025-26",
+        "region": "ruk",
+        "p60_pay": 150000.0,
+        "foreign_dividend_sources": [{
+            "country": "ZZZ",
+            "gross_gbp": 1000.0,
+            "foreign_tax_withheld_gbp": 180.0,
+            "treaty_rate_cap": None,
+        }],
+    })
+    self.assertAlmostEqual(
+        res_uncapped["tax_breakdown"]["foreign_tax_credit_relief_gbp"], 180.00
+    )
+    self.assertEqual(res_uncapped["warnings"], [])
+
+    # 2p FX rounding tolerance should not emit a false W-8BEN warning.
+    res_fx = uk_tax_calculator.calculate_self_assessment({
+        "tax_year": "2025-26",
+        "region": "ruk",
+        "p60_pay": 150000.0,
+        "foreign_dividends_gbp": 1000.0,
+        "foreign_dividend_tax_withheld_gbp": 150.02,
+    })
+    self.assertAlmostEqual(
+        res_fx["tax_breakdown"]["foreign_tax_credit_relief_gbp"], 150.00
+    )
+    self.assertFalse(any("W-8BEN" in w for w in res_fx["warnings"]))
+
+  def test_tax_year_normalization_and_fallback_clamping(self):
+    res_slash = uk_tax_calculator.calculate_self_assessment({
+        "tax_year": "2024/25",
+        "region": "scotland",
+        "p60_pay": 50000.0,
+    })
+    self.assertAlmostEqual(
+        res_slash["tax_breakdown"]["non_savings_tax_gbp"], 9028.31, places=2
+    )
+    self.assertEqual(res_slash["warnings"], [])
+
+    res_early = uk_tax_calculator.calculate_self_assessment({
+        "tax_year": "2023-24",
+        "region": "scotland",
+        "p60_pay": 50000.0,
+    })
+    self.assertAlmostEqual(
+        res_early["tax_breakdown"]["non_savings_tax_gbp"], 9028.31, places=2
+    )
+    self.assertTrue(any("2024-25" in w for w in res_early["warnings"]))
+
+    res_late = uk_tax_calculator.calculate_self_assessment({
+        "tax_year": "2027-28",
+        "region": "scotland",
+        "p60_pay": 50000.0,
+    })
+    self.assertAlmostEqual(
+        res_late["tax_breakdown"]["non_savings_tax_gbp"], 8982.05, places=2
+    )
+    self.assertTrue(any("2026-27" in w for w in res_late["warnings"]))
+
+    res_bad = uk_tax_calculator.calculate_self_assessment({
+        "tax_year": "fy25",
+        "region": "scotland",
+        "p60_pay": 50000.0,
+    })
+    self.assertAlmostEqual(
+        res_bad["tax_breakdown"]["non_savings_tax_gbp"], 9013.80, places=2
+    )
+    self.assertTrue(any("2025-26" in w for w in res_bad["warnings"]))
 
 
 if __name__ == "__main__":
