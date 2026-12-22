@@ -24,7 +24,7 @@ metadata:
 > deterministic cross-border US-UK tax reconciliation arithmetic and IRS form
 > mapping based on the Internal Revenue Code (`IRC`) and the 2001 UK-US Income
 > Tax Treaty. Cross-border filings carry severe statutory penalties for omitted
-> foreign information returns (starting at `\$10,000` per form for `Form 8938`,
+> foreign information returns (starting at `$10,000` per form for `Form 8938`,
 > `Form 8621`, `Form 3520`, or `FinCEN Form 114`). It does not constitute
 > regulated US CPA, IRS Enrolled Agent, UK tax, or legal advice.
 
@@ -47,8 +47,8 @@ divergences between HMRC and the IRS:
     10-year carryforward ledgers.
 3.  **`Form 8960` (`3.8%` NIIT) & `Form 8959` (`0.9%` Additional Medicare Tax)
     Blind Spots**: Under `IRC Section 1411`, UK Foreign Tax Credits **cannot**
-    offset the `3.8%` Net Investment Income Tax once `MAGI` exceeds `\$200,000`
-    (`Single`/`MFS`) or `\$250,000` (`MFJ`), nor the `0.9%` Additional Medicare
+    offset the `3.8%` Net Investment Income Tax once `MAGI` exceeds `$200,000`
+    (`Single`/`MFS`) or `$250,000` (`MFJ`), nor the `0.9%` Additional Medicare
     Tax on trailing US `W-2` wages. These must be reconciled against quarterly
     **`Form 1040-ES` estimated tax payments** and **`Form 2210` safe harbours**.
 4.  **Divergent Capital Gains Basis (`Form 8949` USD Lots vs. UK `Section 104`
@@ -213,8 +213,8 @@ explicitly tagging every rule with its 3-tier certainty label (`[STATUTORY]`,
 1.  **UK Workplace Pension (`UK Workplace Pension`, `[TREATY ELECTION]` `Article 18`) vs. UK
     `SIPP` (`[GREY AREA / CPA JUDGMENT]`) & `UK payroll giving scheme` Add-Back
     (`[STATUTORY]`)**: Verify that employer/employee `UK Workplace Pension` contributions stay
-    within `IRC Section 402(g)` (`\$23,500` in 2025; `\$24,500` in 2026) and
-    `IRC Section 415(c)` (`\$70,000`), confirm non-US `UK payroll giving scheme` payroll
+    within `IRC Section 402(g)` (`$23,500` in 2025; `$24,500` in 2026) and
+    `IRC Section 415(c)` (`$70,000`), confirm non-US `UK payroll giving scheme` payroll
     deductions are added back to US wages, and flag the practitioner debate over
     whether a personal UK `SIPP` requires precautionary `Form 3520`/`3520-A`
     grantor trust filings or is reported solely as a treaty pension on `Form
@@ -233,7 +233,7 @@ explicitly tagging every rule with its 3-tier certainty label (`[STATUTORY]`,
     (`Form 8889`) (`[STATUTORY]`)**: Verify `Form 1116` (`FTC`) is used rather
     than full `Form 2555` (`FEIE`) when contributing to a Backdoor Roth IRA (to
     avoid the `6%` `Form 5329` excise penalty) or claiming the refundable
-    `\$1,700`/child Additional Child Tax Credit, and warn against US `HSA`
+    `$1,700`/child Additional Child Tax Credit, and warn against US `HSA`
     contributions whilst covered by NHS/private medical insurance.
 5.  **`ISA`, `JISA` & `PFIC` (`Form 8621`) Audit (`[STATUTORY]`) & `Schedule E`
     Repairs vs. Improvements (`[GREY AREA / CPA JUDGMENT]`)**: Flag any UK

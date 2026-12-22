@@ -80,7 +80,7 @@ D`, `Form 8949`, `Schedule E`, `Form 1116`, `Form 2555`, `Form 6251`, `Form
 : 8812`)**                : Treaty     : **`Schedule       :                     : full `Form 2555`    :
 :                         : Art.       : 8812`** (`ACTC`   :                     : (`FEIE`) triggers a :
 :                         : 17/18)     : up to             :                     : **`6%` `Form 5329`  :
-:                         :            : `\$1,700`/child)  :                     : IRA penalty** and   :
+:                         :            : `$1,700`/child)  :                     : IRA penalty** and   :
 :                         :            :                   :                     : bars refundable     :
 :                         :            :                   :                     : `ACTC`.             :
 | **UK & US Bank Interest | `SA100`    | **`Schedule B`    | Spot rate or IRS    | **UK Cash ISA       |
@@ -118,7 +118,7 @@ D`, `Form 8949`, `Schedule E`, `Form 1116`, `Form 2555`, `Form 6251`, `Form
 | **3.8% `NIIT` (`Form    | N/A        | **`Form 8960`**   | N/A (computed on    | **Cannot be offset  |
 : 8960`) & 0.9%           :            : (`3.8%` on NII    : USD figures)        : by UK Foreign Tax   :
 : Additional Medicare Tax :            : over              :                     : Credits (`Form      :
-: (`Form 8959`)**         :            : `\$200k`/`\$250k` :                     : 1116`)**.           :
+: (`Form 8959`)**         :            : `$200k`/`$250k` :                     : 1116`)**.           :
 :                         :            : MAGI) & **`Form   :                     :                     :
 :                         :            : 8959`** (`0.9%`   :                     :                     :
 :                         :            : on trailing US    :                     :                     :
@@ -134,11 +134,11 @@ D`, `Form 8949`, `Schedule E`, `Form 1116`, `Form 2555`, `Form 6251`, `Form
 :                         :            :                   :                     : `90%` of            :
 :                         :            :                   :                     : current-year tax).  :
 | **Foreign Bank, ISA,    | N/A        | **`FinCEN Form    | **31 December US    | Triggered at        |
-: `JISA` & Pension        :            : 114` (`FBAR`)** + : Treasury Reporting  : `>\$10,000`         :
+: `JISA` & Pension        :            : 114` (`FBAR`)** + : Treasury Reporting  : `>$10,000`          :
 : Reporting**             :            : **`Form 8938`     : Rate of Exchange**  : aggregate max       :
 :                         :            : (`FATCA`)** +     :                     : balance (`FBAR`)    :
-:                         :            : `Schedule B Part  :                     : and `>\$200k` EOY / :
-:                         :            : III`              :                     : `>\$300k` max       :
+:                         :            : `Schedule B Part  :                     : and `>$200k` EOY /  :
+:                         :            : III`              :                     : `>$300k` max        :
 :                         :            :                   :                     : (`Form 8938`        :
 :                         :            :                   :                     : Single/MFS Living   :
 :                         :            :                   :                     : Abroad).            :
@@ -195,7 +195,7 @@ calculator's Section 6 worksheet into the software interview as follows:
 | :---------------------- | :-------------- | :----------- | :------------------------------------- |
 | **UK Calendar-Year      | `Wages & Income | `Federal ->  | Enter net of `[TREATY ELECTION]`       |
 : Wages (`Form 1040` Line : -> Less Common  : Income ->    : `Article 18` `UK Workplace Pension` pension exclusion :
-: `1z`)**                 : Income ->       : Foreign      : (`<= \$23,500` employee / `\$70,000`   :
+: `1z`)**                 : Income ->       : Foreign      : (`<= $23,500` employee / `$70,000`   :
 :                         : Foreign Earned  : Earned       : total) and inclusive of non-US         :
 :                         : Income and      : Income /     : `UK payroll giving scheme` add-back. Select *"No"* when :
 :                         : Exclusion ->    : Foreign      : asked to exclude income on `Form 2555` :

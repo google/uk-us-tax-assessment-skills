@@ -12,7 +12,7 @@ Link the skill directory into your personal `~/.gemini/config/skills/` folder:
 
 ```bash
 mkdir -p ~/.gemini/config/skills
-ln -s skills/us-uk-expat-tax-assessment ~/.gemini/config/skills/us-uk-expat-tax-assessment
+ln -s "$(pwd)/skills/us-uk-expat-tax-assessment" ~/.gemini/config/skills/us-uk-expat-tax-assessment
 ```
 
 ## 2. Capabilities
@@ -33,7 +33,7 @@ ln -s skills/us-uk-expat-tax-assessment ~/.gemini/config/skills/us-uk-expat-tax-
     5-year revocation lockout and flags collateral disqualifications when
     claiming `Form 2555`, including the `6%` `Form 5329` penalty on **Backdoor
     Roth IRA (`Form 8606`)** contributions and loss of the refundable
-    **Additional Child Tax Credit (`Schedule 8812`, up to `\$1,700`/child)**.
+    **Additional Child Tax Credit (`Schedule 8812`, up to `$1,700`/child)**.
 -   **Multi-Account US `Form 1099`s, `Form 8949` USD Specific-Lot Matching &
     Cross-Account Wash Sales**: Tracks individual USD RSU vest and brokerage
     lots (`Short-Term` vs. `Long-Term`), detects 61-day `IRC Section 1091` Wash
@@ -51,7 +51,7 @@ ln -s skills/us-uk-expat-tax-assessment ~/.gemini/config/skills/us-uk-expat-tax-
     and flags `IRC Section 988` USD currency gains on GBP mortgage refinancing.
 -   **Foreign Account & Wrapper Compliance (`FinCEN 114`, `Form 8938`, `Form
     8621`)**: Batch-audits per-account intra-year peak and 31 December GBP
-    balances (`foreign_accounts`) against `\$10,000` FBAR and `\$200k`/`\$300k`
+    balances (`foreign_accounts`) against `$10,000` FBAR and `$200k`/`$300k`
     expat FATCA thresholds using the 31 December Treasury FX rate, flags `PFIC`
     exposure in UK Stocks & Shares ISAs and Junior ISAs (`JISA`), and warns
     against US `HSA` contributions whilst covered by NHS/private medical insurance.

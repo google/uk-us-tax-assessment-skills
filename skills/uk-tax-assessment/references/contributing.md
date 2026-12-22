@@ -14,7 +14,7 @@ logic in `uk-tax-assessment`:
     -   Update `references/hmrc_sa_box_mapping.md` and
         `references/uk_equity_and_allowances.md`.
 3.  **Currency & Formatting Hygiene**:
-    -   Always escape currency symbols (`\$`, `\£`) in Markdown outputs and
+    -   Always escape currency symbols (`$`, `£`) in Markdown outputs and
         prompts to avoid LaTeX math mode collisions.
     -   Use British English spelling throughout `SKILL.md` and `references/`.
 4.  **Validation Commands**: Run both the unit tests and the skill structure

@@ -20,9 +20,9 @@ This repository provides two agent skills and standalone Python CLI calculation 
 
 ### Prerequisites
 - Python 3.10+
-- `absl-py>=2.0.0`
+- `absl-py>=2.0.0` (optional — both calculators include a bundled `compat.py` fallback for standard-library Python)
 
-Install dependencies:
+Install optional dependencies:
 ```bash
 pip install -r requirements.txt
 ```
@@ -32,12 +32,12 @@ pip install -r requirements.txt
 #### UK Tax Calculator
 ```bash
 python3 skills/uk-tax-assessment/scripts/uk_tax_calculator.py \
-    --tax_year=2025-2026 \
+    --tax_year=2025-26 \
     --p60_pay=150000.00 \
-    --p60_tax=52000.00 \
-    --p11d_medical=1800.00 \
-    --pension_relief_at_source=5000.00 \
-    --gift_aid=1000.00 \
+    --p60_tax_paid=52000.00 \
+    --p11d_bik=1800.00 \
+    --ras_pension_gross=5000.00 \
+    --gift_aid_gross=1000.00 \
     --output_format=json
 ```
 
@@ -45,13 +45,14 @@ python3 skills/uk-tax-assessment/scripts/uk_tax_calculator.py \
 ```bash
 python3 skills/us-uk-expat-tax-assessment/scripts/us_uk_expat_tax_calculator.py \
     --tax_year=2025 \
-    --uk_gross_wages_usd=200000.00 \
-    --uk_tax_paid_usd=65000.00 \
-    --rsu_income_usd=80000.00 \
-    --us_workdays=15 \
-    --total_workdays=220 \
+    --filing_status=single \
+    --uk_gross_wages_usd=240000.00 \
+    --uk_paye_tax_paid_usd=92000.00 \
+    --us_dividends_qualified_usd=3500.00 \
+    --long_term_cap_gains_usd=18000.00 \
     --output_format=json
 ```
+For trailing US Form W-2 wages, share disposals, or complex multi-lot inputs, pass `--trailing_us_w2_wages_usd` or `--input_json` (run with `--help` for all flags).
 
 ### Running Unit Tests
 ```bash
@@ -70,7 +71,7 @@ These folders conform to standard Agent Skill specifications (`SKILL.md`):
 
 ## Disclaimer & Support
 
-This is not an officially supported Google product. This project is not eligible for the [Google Open Source Software Vulnerability Rewards Program](https://bughunters.google.com/open-source-security).
+This is not an officially supported Google product. Issues and contributions are handled on a best effort basis.
 
 Eligibility for the [Google Open Source Software Vulnerability Rewards Program](https://bughunters.google.com/open-source-security) is determined by the [Google Open Source Software Vulnerability Reward Program Rules](https://bughunters.google.com/about/rules/open-source/google-open-source-software-vulnerability-reward-program-rules).
 

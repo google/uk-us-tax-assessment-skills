@@ -20,7 +20,7 @@ treaty rules, or calculation logic in `us-uk-expat-tax-assessment`:
     -   Update `references/irs_form_mapping_for_uk_expats.md` and
         `references/us_uk_treaty_and_expat_traps.md`.
 3.  **Currency & Formatting Hygiene**:
-    -   Always escape currency symbols (`\$`, `\£`) in Markdown outputs and
+    -   Always escape currency symbols (`$`, `£`) in Markdown outputs and
         prompts to avoid LaTeX math mode collisions.
     -   Use British English spelling throughout `SKILL.md` and `references/`.
     -   Never use Unicode em-dashes or en-dashes inside inline code spans or

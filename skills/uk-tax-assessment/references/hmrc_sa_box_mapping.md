@@ -70,8 +70,8 @@ Each UK employment held during the tax year (6 April to 5 April) requires an
         contributions (e.g., personal SIPP contributions or post-tax personal
         contributions where the provider adds 20% basic rate relief).
     -   **Gross-Up Rule**: Always enter the **gross** amount (`Net contribution
-        ÷ 0.80`). For example, a `\£8,000` cash payment into a SIPP is entered
-        as `\£10,000`.
+        ÷ 0.80`). For example, a `£8,000` cash payment into a SIPP is entered
+        as `£10,000`.
     -   **Trap**: **Never** enter workplace **Salary Sacrifice** pension
         contributions here. Salary sacrifice already reduced your P60 Box 1 pay.
 -   **Gift Aid Box 5 (`Gift Aid payments made in the year to 5 April`)**:
@@ -87,14 +87,14 @@ Each UK employment held during the tax year (6 April to 5 April) requires an
     20XX`)**:
     -   Donations made between 6 April and the date you file your return (on or
         before 31 January) can be carried back to the prior tax year to reduce
-        Adjusted Net Income below `\£100,000`, provided the return is submitted
+        Adjusted Net Income below `£100,000`, provided the return is submitted
         on time.
 
 ### High Income Child Benefit Charge & Student Loans (`SA100` Page TR 5)
 
 -   **High Income Child Benefit Charge (Boxes 1–3)**:
-    -   Required if your Adjusted Net Income exceeds `\£60,000` (tapered up to
-        `\£80,000` from 2024/25 onwards), you or your partner received Child
+    -   Required if your Adjusted Net Income exceeds `£60,000` (tapered up to
+        `£80,000` from 2024/25 onwards), you or your partner received Child
         Benefit, and you have the higher Adjusted Net Income of the couple.
     -   Enter the total Child Benefit received in Box 1 and the number of
         children in Box 2.
@@ -111,9 +111,9 @@ Each UK employment held during the tax year (6 April to 5 April) requires an
 -   **Page Ai 4, Boxes 10–12 (`Pension savings tax charges`)**:
     -   **Box 10 (`Amount saved towards your pension, in the period covered by
         this tax return, in excess of the Annual Allowance`)**: Enter the
-        `aa_excess_gbp` calculated after applying the `\£60,000` standard Annual
-        Allowance (or tapered Annual Allowance down to `\£10,000` if Threshold
-        Income > `\£200,000` and Adjusted Income > `\£260,000`) plus any
+        `aa_excess_gbp` calculated after applying the `£60,000` standard Annual
+        Allowance (or tapered Annual Allowance down to `£10,000` if Threshold
+        Income > `£200,000` and Adjusted Income > `£260,000`) plus any
         available unused carry-forward from the prior three tax years.
     -   **Box 11 (`Annual Allowance tax paid or payable by your pension
         scheme`)**: Enter any charge the pension scheme has agreed to pay via
@@ -124,7 +124,7 @@ Each UK employment held during the tax year (6 April to 5 April) requires an
 
 ## 4. Foreign Pages (`SA106`) — US Parent Company Dividends & Foreign Interest
 
-Parent Company Inc. (`ACME` / `ACME`) dividends paid into Morgan Stanley (`StockPlan
+Parent Company Inc. (`ACME`) dividends paid into Morgan Stanley (`StockPlan
 Connect` / `E*TRADE`) or Charles Schwab are **US-source foreign dividends**.
 
 -   **Country Code**: `USA`.
@@ -146,11 +146,11 @@ Connect` / `E*TRADE`) or Charles Schwab are **US-source foreign dividends**.
         Relief on `SA106`. HMRC restricts the credit to the treaty rate
         (**15%**). The excess 15% must be reclaimed from the US IRS / broker.
 -   **Small Foreign Dividends (`< £300` Simplified Reporting vs `SA106`)**:
-    -   If total foreign dividends are under `\£300` (or under `\£2,000`
+    -   If total foreign dividends are under `£300` (or under `£2,000`
         depending on HMRC's online return routing where no Foreign Tax Credit
         Relief is claimed), HMRC's online portal may allow reporting in the main
         return; however, to claim **Foreign Tax Credit Relief (FTCR)** against
-        UK dividend tax above the `\£500` Dividend Allowance, complete `SA106`
+        UK dividend tax above the `£500` Dividend Allowance, complete `SA106`
         Page F 3.
 
 --------------------------------------------------------------------------------
@@ -160,9 +160,9 @@ Connect` / `E*TRADE`) or Charles Schwab are **US-source foreign dividends**.
 When must you complete `SA108`?
 
 -   Whenever your net chargeable gains (before deducting brought-forward losses)
-    exceed the Annual Exempt Amount (`\£3,000`), **or**
--   Whenever your total disposal proceeds exceed `\£50,000` and you are
-    registered for Self Assessment (even if the net gain is below `\£3,000` or
+    exceed the Annual Exempt Amount (`£3,000`), **or**
+-   Whenever your total disposal proceeds exceed `£50,000` and you are
+    registered for Self Assessment (even if the net gain is below `£3,000` or
     is a loss), **or**
 -   Whenever you wish to register a capital loss to carry forward to future tax
     years.

@@ -10,7 +10,7 @@ Link the skill directory into your personal `~/.gemini/config/skills/` folder:
 
 ```bash
 mkdir -p ~/.gemini/config/skills
-ln -s skills/uk-tax-assessment ~/.gemini/config/skills/uk-tax-assessment
+ln -s "$(pwd)/skills/uk-tax-assessment" ~/.gemini/config/skills/uk-tax-assessment
 ```
 
 ## 2. Capabilities
@@ -19,14 +19,14 @@ ln -s skills/uk-tax-assessment ~/.gemini/config/skills/uk-tax-assessment
     March and April payslips, catches the `1 March to 5 April` late-April RSU
     vest cut-off trap, and prevents double-counting payrolled Benefits in Kind
     (`Box 13`).
--   **Adjusted Net Income & `\£100k`–`\£125,140` Personal Allowance Taper
+-   **Adjusted Net Income & `£100k`–`£125,140` Personal Allowance Taper
     (`SA100 TR4`)**: Computes `ANI` after gross Relief-at-Source SIPP (`Box 1`),
     Net Pay / Salary Sacrifice pensions (`Box 3`), and gross Gift Aid (`Box 5`),
     and models exact pension/Gift Aid contributions required to exit the `60%`
     effective marginal rate zone.
--   **Pension Annual Allowance Taper (`\£200k` Threshold / `\£260k` Adjusted
+-   **Pension Annual Allowance Taper (`£200k` Threshold / `£260k` Adjusted
     Income) & Carry-Forward (`SA101`)**: Computes the tapered allowance down to
-    the `\£10,000` floor (`FA 2004 s.228ZA`) and offsets any excess against
+    the `£10,000` floor (`FA 2004 s.228ZA`) and offsets any excess against
     3-year unused carry-forward (`FA 2004 s.228A`).
 -   **Capital Gains Tax & `TCGA 1992` Share Matching (`SA108`)**: Matches RSU
     and brokerage disposals strictly in statutory order: Same-Day (`s.105`),
@@ -43,10 +43,10 @@ ln -s skills/uk-tax-assessment ~/.gemini/config/skills/uk-tax-assessment
 ```bash
 python3 skills/uk-tax-assessment/scripts/uk_tax_calculator.py \
   --tax_year=2025-26 \
-  --p60_gross=165000 \
+  --p60_pay=165000 \
   --p60_tax_paid=55000 \
-  --sipp_net=20000 \
-  --gift_aid_net=1000
+  --ras_pension_gross=25000 \
+  --gift_aid_gross=1250
 ```
 
 See [SKILL.md](./SKILL.md) and

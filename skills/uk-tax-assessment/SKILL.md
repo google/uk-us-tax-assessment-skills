@@ -31,7 +31,7 @@ Free-form LLM arithmetic routinely fails on UK Self Assessment for employees
 with complex compensation because of four structural traps:
 
 1.  **Forward-Looking 30-Day Share Matching (`TCGA 1992 s.106A(5)`)**: When you
-    sell vested Parent Company (`ACME` / `ACME`) shares and have a subsequent monthly
+    sell vested Parent Company (`ACME`) shares and have a subsequent monthly
     RSU vest within the *next 30 calendar days*, HMRC matches your sale against
     that future vest rather than your historical Section 104 pool.
 2.  **The 1 March – 5 April RSU Payroll Cutoff Lag**: RSU vests occurring
@@ -40,8 +40,8 @@ with complex compensation because of four structural traps:
     Using the 25 March payslip alone under-reports taxable employment income.
 3.  **P11D & Personal Allowance Taper Interaction**: Private medical and dental
     insurance on your `P11D` increases Adjusted Net Income without PAYE tax
-    withheld at source, frequently pushing income into or past the `\£100,000`
-    to `\£125,140` Personal Allowance taper zone (60% effective Income Tax, or
+    withheld at source, frequently pushing income into or past the `£100,000`
+    to `£125,140` Personal Allowance taper zone (60% effective Income Tax, or
     62% including Employee NIC).
 4.  **US Broker Accounting Mismatch**: Morgan Stanley and Charles Schwab
     statements report gains in USD using US lot selection (`FIFO` / specific
@@ -89,7 +89,7 @@ Accept inputs via any of the three supported channels:
         deduct again from Adjusted Net Income) and **Relief at Source (RAS /
         SIPP)** personal contributions (enter grossed up as `Net ÷ 0.80`). Also
         collect **Employer Pension Contributions** if total income exceeds
-        `\£200,000` to test the `\£260,000` Adjusted Income pension taper.
+        `£200,000` to test the `£260,000` Adjusted Income pension taper.
     -   **Brokerage Activity (Morgan Stanley / Charles Schwab)**:
         -   Gross US dividends in GBP and 15% US withholding tax in GBP (verify
             a valid `W-8BEN` was active).
@@ -150,18 +150,18 @@ date,type,shares,price_gbp,fees_gbp,price_usd,fees_usd,fx_rate,label
 
 After running the calculator, evaluate and present actionable diagnostics:
 
-1.  **`\£100,000`–`\£125,140` Personal Allowance Taper (60% Tax Trap)**:
+1.  **`£100,000`–`£125,140` Personal Allowance Taper (60% Tax Trap)**:
     -   Report the exact `personal_allowance_lost_gbp` and the
         `gross_pension_or_gift_aid_to_restore_full_pa_gbp` (plus the `80%` net
         cash outlay required via a SIPP or Gift Aid carry-back).
-2.  **`\£200,000` Threshold / `\£260,000` Adjusted Income Pension Taper**:
-    -   When `adjusted_income_gbp > 260000`, warn that every `\£2` above
-        `\£260,000` reduces the `\£60,000` Annual Allowance by `\£1` down to
-        `\£10,000`. Check 3-year carry-forward before reporting an `SA101`
+2.  **`£200,000` Threshold / `£260,000` Adjusted Income Pension Taper**:
+    -   When `adjusted_income_gbp > 260000`, warn that every `£2` above
+        `£260,000` reduces the `£60,000` Annual Allowance by `£1` down to
+        `£10,000`. Check 3-year carry-forward before reporting an `SA101`
         Annual Allowance charge.
-3.  **High Income Child Benefit Charge (`\£60,000`–`\£80,000` ANI)** and
+3.  **High Income Child Benefit Charge (`£60,000`–`£80,000` ANI)** and
     **Student Loan Balancing Repayments**:
-    -   Highlight any clawback percentage (1% per `\£200` over `\£60,000`) and
+    -   Highlight any clawback percentage (1% per `£200` over `£60,000`) and
         any Student Loan balancing payment due on unearned income or P11D
         benefits.
 4.  **CGT Matching Audit**:
@@ -176,7 +176,7 @@ Map the verified outputs directly to HMRC's Self Assessment form boxes using
 [hmrc_sa_box_mapping.md](references/hmrc_sa_box_mapping.md).
 
 -   **Formatting & Safety Rules**:
-    -   Always escape currency symbols with a backslash (`\£`, `\$`) in Markdown
+    -   Always escape currency symbols with a backslash (`£`, `$`) in Markdown
         tables and prose to prevent LaTeX math collisions.
     -   Never request or output confidential HR performance ratings or private
         medical records.

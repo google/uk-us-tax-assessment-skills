@@ -19,8 +19,8 @@ working for Employer in the UK.
     **US-source compensation** (and potentially California-source on `CA Form
     540NR`), whereas only the post-transfer UK workday fraction is
     **foreign-source General Category income** on `Form 1116`.
--   If US-covered `Form W-2` Medicare wages exceed `\$200,000` (`Single`) or
-    `\$250,000` (`MFJ`), the **`0.9%` Additional Medicare Tax (`Form 8959`)**
+-   If US-covered `Form W-2` Medicare wages exceed `$200,000` (`Single`) or
+    `$250,000` (`MFJ`), the **`0.9%` Additional Medicare Tax (`Form 8959`)**
     applies and cannot be offset by UK Foreign Tax Credits (`Form 1116`). By
     contrast, UK-payroll wages covered by a UK Certificate of Coverage are
     exempt from US FICA/Medicare under the US-UK Totalization Agreement.
@@ -41,14 +41,14 @@ working for Employer in the UK.
 
 ### 2.1 Why `Form 1116` Beats `Form 2555` for Most UK US-UK Expats
 
--   The Foreign Earned Income Exclusion (`\$130,000` for 2025; `\$132,900`
+-   The Foreign Earned Income Exclusion (`$130,000` for 2025; `$132,900`
     for 2026) excludes earned income up to the statutory cap, stacks
     non-excluded income into the higher marginal brackets that would have
     applied without the exclusion, and scales down creditable UK taxes on `Form
     1116` by the excluded ratio. Revoking `Form 2555` triggers a **5-year
     lockout** (`IRC Section 911(e)(2)`).
 -   Because UK Higher (`40%`) and Additional (`45%`) income tax rates exceed US
-    marginal rates (`24%`-`37%`), most UK US-UK Expats achieve `\$0` US tax on
+    marginal rates (`24%`-`37%`), most UK US-UK Expats achieve `$0` US tax on
     earned income and accumulate excess FTC carryforwards (`1-year carryback,
     10-year carryforward`) using **`Form 1116` (General Category)** alone.
 
@@ -62,14 +62,14 @@ working for Employer in the UK.
     Backdoor Roth IRA contributions.
 -   **Refundable Additional Child Tax Credit (`Schedule 8812`)**: Taxpayers who
     claim `Form 2555` are statutorily barred (`IRC Section 24(d)(1)(B)`) from
-    claiming the refundable **Additional Child Tax Credit (up to `\$1,700` per
+    claiming the refundable **Additional Child Tax Credit (up to `$1,700` per
     qualifying US-citizen child with an SSN)**, whereas taxpayers using `Form
     1116` can claim it in full.
 
 ### 2.3 Separate Regular vs. AMT `Form 1116` 10-Year Carryforward Ledgers
 
 -   Taxpayers subject to the Alternative Minimum Tax (`Form 6251` — e.g., when
-    `AMTI` crosses the `\$626,350` Single / `\$1,252,700` MFJ phase-out
+    `AMTI` crosses the `$626,350` Single / `$1,252,700` MFJ phase-out
     threshold, upon `ISO` exercises, or when carrying forward historical AMT
     credits) must compute a **separate `AMT Form 1116`** per basket using `AMTI`
     and pre-credit `AMT` (`26%`/`28%`).
@@ -84,7 +84,7 @@ working for Employer in the UK.
 
 ### 3.1 Treaty Article 24 Re-Sourcing vs. UK 4-Year `FIG` Regime (`SA109`)
 
--   `ACME`/`ACME` and US retail brokerages (Vanguard, Fidelity, Schwab) produce
+-   `ACME` and US retail brokerages (Vanguard, Fidelity, Schwab) produce
     **US-source income** under `IRC Section 861`.
 -   If the taxpayer is taxed in the UK on the **Arising Basis** (mandatory after
     4 years of UK residency following the April 2025 introduction of the 4-year
@@ -124,8 +124,8 @@ working for Employer in the UK.
 -   Under **UK-US Tax Treaty Article 18(1)-(2)**, employee elective deferrals
     and employer matching contributions (such as Employer's 7% match) to a
     UK-registered occupational pension scheme (`UK Workplace Pension`) can be excluded from US
-    taxable wages up to the US `IRC Section 402(g)` (`\$23,500` in 2025;
-    `\$24,500` in 2026) and `Section 415(c)` (`\$70,000`) limits.
+    taxable wages up to the US `IRC Section 402(g)` (`$23,500` in 2025;
+    `$24,500` in 2026) and `Section 415(c)` (`$70,000`) limits.
 -   Under `Treas. Reg. Section 1.1298-1(c)(4)`, non-US mutual funds held inside
     a treaty-qualified UK pension are exempt from `Form 8621` PFIC reporting.
 -   However, the UK **25% Pension Commencement Lump Sum (`PCLS`)** is subject to
@@ -174,9 +174,9 @@ certainty tiers:
         (`Schedule 8812`).
 2.  **`[TREATY ELECTION]` (2001 UK-US Income Tax Treaty Positions)**:
     -   **`Article 18(1)-(2)` (`UK Workplace Pension` Workplace Pension Exclusion)**: Excludes
-        UK employee salary-sacrifice/net-pay deferrals (`<= \$23,500` in 2025;
-        `<= \$24,500` in 2026) and employer matching contributions (`<=
-        \$70,000` combined under `IRC Section 415(c)`) from `Form 1040` wages,
+        UK employee salary-sacrifice/net-pay deferrals (`<= $23,500` in 2025;
+        `<= $24,500` in 2026) and employer matching contributions (`<=
+        $70,000` combined under `IRC Section 415(c)`) from `Form 1040` wages,
         and exempts underlying funds from `Form 8621` under `Treas. Reg. Section
         1.1298-1(c)(4)`.
     -   **`Article 13` & `Article 24(4)/(6)` (`Form 1116` Treaty Re-Sourcing)**:
@@ -200,6 +200,6 @@ certainty tiers:
         fixing leaks, appliance repair) is deductible immediately on `Schedule
         E`, whereas structural betterments, restorations, or adaptations (new
         roof, kitchen remodel, extension) must be capitalised over 30 years
-        under `ADS` (`Form 4562`) unless qualifying for the `\$2,500`
+        under `ADS` (`Form 4562`) unless qualifying for the `$2,500`
         per-invoice *de minimis* safe harbour election (`Treas. Reg. Section
         1.263(a)-1(f)`).

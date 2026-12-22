@@ -84,10 +84,11 @@ class _AppModule:
     parser = argparse.ArgumentParser()
     for name, holder in self._flags._registered_flags.items():
       flag_name = f"--{name}"
+      safe_help = holder.help_text.replace("%", "%%")
       if holder.flag_type == bool:
-        parser.add_argument(flag_name, action="store_true" if not holder.default else "store_false", default=holder.default, help=holder.help_text)
+        parser.add_argument(flag_name, action="store_true" if not holder.default else "store_false", default=holder.default, help=safe_help)
       else:
-        parser.add_argument(flag_name, type=holder.flag_type, default=holder.default, help=holder.help_text)
+        parser.add_argument(flag_name, type=holder.flag_type, default=holder.default, help=safe_help)
 
     args, argv = parser.parse_known_args()
     for name, holder in self._flags._registered_flags.items():
