@@ -129,13 +129,18 @@ python3 skills/uk-tax-assessment/scripts/uk_tax_calculator.py \
 ```
 
 For full Capital Gains Tax matching across Same-Day, 30-Day Bed & Breakfast, and
-Section 104 holdings, pass `--input_json={path}` or `--cgt_csv={path}`:
+Section 104 holdings, or multi-country `SA106` foreign dividend FTCR
+(`foreign_dividend_sources`), pass `--input_json={path}` or `--cgt_csv={path}`:
 
 ```bash
 python3 skills/uk-tax-assessment/scripts/uk_tax_calculator.py \
   --input_json=/tmp/uk_tax_input.json \
   --output_format=markdown
 ```
+
+`--tax_year` supports `2024-25`, `2025-26`, and `2026-27` (applying year-keyed
+dividend rates—including the 2026–27 increase to `10.75%` / `35.75%` /
+`39.35%`—alongside Scottish Income Tax bands and Student Loan thresholds).
 
 #### CSV Schema for `--cgt_csv`
 

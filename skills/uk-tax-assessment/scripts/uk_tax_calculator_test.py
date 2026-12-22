@@ -164,6 +164,215 @@ class UkTaxCalculatorTest(absltest.TestCase):
     self.assertAlmostEqual(tax["section24_mortgage_tax_reduction_gbp"], 1000.00)
     self.assertLess(res["total_self_assessment_balance_gbp"], 0.0)
 
+  def test_2026_27_dividend_rates_basic_higher_additional(self):
+    # Basic-rate slice: £12,570 PA + £20,000 salary = £7,430 taxable non-savings.
+    # £2,500 dividends: £500 allowance + £2,000 chargeable inside basic band.
+    res_2526_basic = uk_tax_calculator.calculate_self_assessment({
+        "tax_year": "2025-26",
+        "region": "ruk",
+        "p60_pay": 20000.0,
+        "uk_dividends": 2500.0,
+    })
+    res_2627_basic = uk_tax_calculator.calculate_self_assessment({
+        "tax_year": "2026-27",
+        "region": "ruk",
+        "p60_pay": 20000.0,
+        "uk_dividends": 2500.0,
+    })
+    self.assertAlmostEqual(
+        res_2526_basic["tax_breakdown"]["dividend_tax_gross_gbp"], 175.00
+    )  # 2,000 * 8.75%
+    self.assertAlmostEqual(
+        res_2627_basic["tax_breakdown"]["dividend_tax_gross_gbp"], 215.00
+    )  # 2,000 * 10.75%
+
+    # Higher-rate slice: £60,000 salary (taxable £47,430 > £37,700).
+    # £2,500 dividends: £500 allowance + £2,000 chargeable inside higher band.
+    res_2526_higher = uk_tax_calculator.calculate_self_assessment({
+        "tax_year": "2025-26",
+        "region": "ruk",
+        "p60_pay": 60000.0,
+        "uk_dividends": 2500.0,
+    })
+    res_2627_higher = uk_tax_calculator.calculate_self_assessment({
+        "tax_year": "2026-27",
+        "region": "ruk",
+        "p60_pay": 60000.0,
+        "uk_dividends": 2500.0,
+    })
+    self.assertAlmostEqual(
+        res_2526_higher["tax_breakdown"]["dividend_tax_gross_gbp"], 675.00
+    )  # 2,000 * 33.75%
+    self.assertAlmostEqual(
+        res_2627_higher["tax_breakdown"]["dividend_tax_gross_gbp"], 715.00
+    )  # 2,000 * 35.75%
+
+    # Additional-rate slice stays 39.35% in both years.
+    res_2526_add = uk_tax_calculator.calculate_self_assessment({
+        "tax_year": "2025-26",
+        "region": "ruk",
+        "p60_pay": 150000.0,
+        "uk_dividends": 2500.0,
+    })
+    res_2627_add = uk_tax_calculator.calculate_self_assessment({
+        "tax_year": "2026-27",
+        "region": "ruk",
+        "p60_pay": 150000.0,
+        "uk_dividends": 2500.0,
+    })
+    self.assertAlmostEqual(
+        res_2526_add["tax_breakdown"]["dividend_tax_gross_gbp"], 787.00
+    )  # 2,000 * 39.35%
+    self.assertAlmostEqual(
+        res_2627_add["tax_breakdown"]["dividend_tax_gross_gbp"], 787.00
+    )
+
+  def test_scottish_bands_and_student_loan_thresholds_by_tax_year(self):
+    # £50,000 Scottish salary (taxable £37,430 above £12,570 PA):
+    # Higher band starts at £43,662 (£31,092 above PA) -> £6,338 @ 42% = £2,661.96
+    # 2024-25: 2306*0.19 + 11685*0.20 + 17101*0.21 + 6338*0.42 = £9,028.31
+    # 2025-26: 2827*0.19 + 12094*0.20 + 16171*0.21 + 6338*0.42 = £9,013.80
+    # 2026-27: 3967*0.19 + 12989*0.20 + 14136*0.21 + 6338*0.42 = £8,982.05
+    expected = {
+        "2024-25": (9028.31, 2250.90, 2043.45, 1674.45),
+        "2025-26": (9013.80, 2154.15, 1937.70, 1552.95),
+        "2026-27": (8982.05, 2079.00, 1855.35, 1458.45),
+    }
+    for tax_year, (scot_tax, sl_p1, sl_p2, sl_p4) in expected.items():
+      res_p1 = uk_tax_calculator.calculate_self_assessment({
+          "tax_year": tax_year,
+          "region": "scotland",
+          "p60_pay": 50000.0,
+          "student_loan_plan": "plan1",
+      })
+      res_p2 = uk_tax_calculator.calculate_self_assessment({
+          "tax_year": tax_year,
+          "region": "scotland",
+          "p60_pay": 50000.0,
+          "student_loan_plan": "plan2",
+      })
+      res_p4 = uk_tax_calculator.calculate_self_assessment({
+          "tax_year": tax_year,
+          "region": "scotland",
+          "p60_pay": 50000.0,
+          "student_loan_plan": "plan4",
+      })
+      self.assertAlmostEqual(
+          res_p1["tax_breakdown"]["non_savings_tax_gbp"], scot_tax, places=2
+      )
+      self.assertAlmostEqual(
+          res_p1["tax_breakdown"]["student_loan_balancing_payment_gbp"],
+          sl_p1,
+          places=2,
+      )
+      self.assertAlmostEqual(
+          res_p2["tax_breakdown"]["student_loan_balancing_payment_gbp"],
+          sl_p2,
+          places=2,
+      )
+      self.assertAlmostEqual(
+          res_p4["tax_breakdown"]["student_loan_balancing_payment_gbp"],
+          sl_p4,
+          places=2,
+      )
+
+  def test_per_source_ftcr_prevents_cross_country_pooling(self):
+    # £5,000 IRL ETF (0% withheld) + £1,000 USA (lapsed W-8BEN: £300 withheld).
+    # Must NOT pool across countries: USA FTCR is capped at 15% of £1,000 = £150.
+    res = uk_tax_calculator.calculate_self_assessment({
+        "tax_year": "2025-26",
+        "region": "ruk",
+        "p60_pay": 150000.0,
+        "foreign_dividend_sources": [
+            {
+                "country": "IRL",
+                "gross_gbp": 5000.0,
+                "foreign_tax_withheld_gbp": 0.0,
+                "treaty_rate_cap": 0.0,
+            },
+            {
+                "country": "USA",
+                "gross_gbp": 1000.0,
+                "foreign_tax_withheld_gbp": 300.0,
+                "treaty_rate_cap": 0.15,
+            },
+        ],
+    })
+    tax = res["tax_breakdown"]
+    self.assertAlmostEqual(tax["foreign_tax_credit_relief_gbp"], 150.00)
+    self.assertLen(tax["foreign_dividend_ftcr_breakdown"], 2)
+    self.assertTrue(any("W-8BEN" in w for w in res["warnings"]))
+    report = uk_tax_calculator.format_markdown_report(res)
+    self.assertIn("SA106 Per-Country FTCR Breakdown", report)
+
+  def test_per_source_ftcr_capped_by_uk_dividend_tax_attributable(self):
+    # Basic-rate taxpayer (2025-26, 8.75% dividend rate) with £1,000 UK dividends
+    # + £400 US dividends (£60 withheld, 15%).
+    # Attributable UK dividend tax on the US slice is £400 * 8.75% = £35.00,
+    # NOT total dividend tax (£900 * 8.75% = £78.75).
+    res = uk_tax_calculator.calculate_self_assessment({
+        "tax_year": "2025-26",
+        "region": "ruk",
+        "p60_pay": 25000.0,
+        "uk_dividends": 1000.0,
+        "foreign_dividends_gbp": 400.0,
+        "foreign_dividend_tax_withheld_gbp": 60.0,
+    })
+    tax = res["tax_breakdown"]
+    self.assertAlmostEqual(tax["dividend_tax_gross_gbp"], 78.75)
+    self.assertAlmostEqual(tax["foreign_tax_credit_relief_gbp"], 35.00)
+    self.assertAlmostEqual(tax["net_dividend_tax_gbp"], 43.75)
+
+  def test_per_source_ftcr_beneficial_ordering_and_conflict_validation(self):
+    # Non-savings taxable = £36,700 (£49,270 - £12,570), leaving £1,000 of basic
+    # band before higher band starts at £37,700.
+    # Sources: DEU £1,000 gross / £150 withheld (15% cap) and CHE £1,000 gross /
+    # £100 withheld (10% cap). Total dividends = £2,000 (£500 allowance + £500
+    # in basic band @ 8.75% + £1,000 in higher band @ 33.75%).
+    # Beneficial order (INTM165050): DEU (15%) takes top slice (£1,000 @ 33.75%
+    # = £337.50) -> full £150.00 FTCR; CHE (10%) takes next slice (£500 @ 8.75%
+    # = £43.75) -> £43.75 FTCR. Total = £193.75.
+    res = uk_tax_calculator.calculate_self_assessment({
+        "tax_year": "2025-26",
+        "region": "ruk",
+        "p60_pay": 49270.0,
+        "foreign_dividend_sources": [
+            {
+                "country": "CHE",
+                "gross_gbp": 1000.0,
+                "foreign_tax_withheld_gbp": 100.0,
+                "treaty_rate_cap": 0.10,
+            },
+            {
+                "country": "DEU",
+                "gross_gbp": 1000.0,
+                "foreign_tax_withheld_gbp": 150.0,
+                "treaty_rate_cap": 0.15,
+            },
+        ],
+    })
+    tax = res["tax_breakdown"]
+    self.assertAlmostEqual(tax["foreign_tax_credit_relief_gbp"], 193.75)
+    self.assertEqual(tax["foreign_dividend_ftcr_breakdown"][0]["country"], "DEU")
+    self.assertAlmostEqual(
+        tax["foreign_dividend_ftcr_breakdown"][0]["ftcr_claimed_gbp"], 150.00
+    )
+    self.assertEqual(tax["foreign_dividend_ftcr_breakdown"][1]["country"], "CHE")
+    self.assertAlmostEqual(
+        tax["foreign_dividend_ftcr_breakdown"][1]["ftcr_claimed_gbp"], 43.75
+    )
+
+    with self.assertRaises(ValueError):
+      uk_tax_calculator.calculate_self_assessment({
+          "tax_year": "2025-26",
+          "foreign_dividends_gbp": 100.0,
+          "foreign_dividend_sources": [{
+              "country": "USA",
+              "gross_gbp": 100.0,
+              "foreign_tax_withheld_gbp": 15.0,
+          }],
+      })
+
 
 if __name__ == "__main__":
   absltest.main()

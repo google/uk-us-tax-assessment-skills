@@ -145,6 +145,25 @@ Connect` / `E*TRADE`) or Charles Schwab are **US-source foreign dividends**.
         withheld 30%, you **cannot** claim the full 30% as Foreign Tax Credit
         Relief on `SA106`. HMRC restricts the credit to the treaty rate
         (**15%**). The excess 15% must be reclaimed from the US IRS / broker.
+-   **Per-Country / Per-Source FTCR (`TIOPA 2010 s.36` / `HMRC HS263`)**:
+    -   Foreign Tax Credit Relief caps apply **per country/source** (matching
+        `SA106` Country Code rows), not pooled across all foreign dividends
+        together. This matters when combining 0%-withholding foreign funds (e.g.
+        Irish ETFs) with equities where `> 15%` tax was withheld upfront (such as
+        non-US stocks or a lapsed `W-8BEN`).
+    -   Each source's credit is capped at the lowest of (a) foreign tax
+        withheld, (b) the applicable Double Taxation Agreement rate, and (c) the
+        UK dividend tax attributable to that specific source slice (using
+        beneficial highest-rate-first ordering per `HMRC INTM165050`).
+    -   For multi-country portfolios, pass `foreign_dividend_sources` in
+        `--input_json` instead of scalar `foreign_dividends_gbp` flags (passing
+        both raises an error to prevent double-counting):
+        ```json
+        "foreign_dividend_sources": [
+          {"country": "IRL", "gross_gbp": 5000.0, "foreign_tax_withheld_gbp": 0.0, "treaty_rate_cap": 0.0},
+          {"country": "USA", "gross_gbp": 1000.0, "foreign_tax_withheld_gbp": 150.0, "treaty_rate_cap": 0.15}
+        ]
+        ```
 -   **Small Foreign Dividends (`< £300` Simplified Reporting vs `SA106`)**:
     -   If total foreign dividends are under `£300` (or under `£2,000`
         depending on HMRC's online return routing where no Foreign Tax Credit

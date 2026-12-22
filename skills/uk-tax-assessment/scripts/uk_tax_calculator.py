@@ -185,6 +185,250 @@ RUK_HIGHER_LIMIT = 125140.0
 DIVIDEND_ALLOWANCE = 500.0
 CGT_ANNUAL_EXEMPT_AMOUNT = 3000.0
 
+TAX_YEAR_RATES: dict[str, dict[str, Any]] = {
+    "2024-25": {
+        "dividend_rates": {
+            "basic": 0.0875,
+            "higher": 0.3375,
+            "additional": 0.3935,
+        },
+        # Widths above the £12,570 Personal Allowance (gov.scot / mygov.scot).
+        # Starter + Basic + Intermediate = £31,092 (£12,570 -> £43,662).
+        "scottish_bands": {
+            "starter": 2306.0,       # £12,571 - £14,876 (19%)
+            "basic": 11685.0,        # £14,877 - £26,561 (20%)
+            "intermediate": 17101.0, # £26,562 - £43,662 (21%)
+            "higher": 31338.0,       # £43,663 - £75,000 (42%)
+            "advanced": 62710.0,     # £75,001 - £125,140 (45%)
+        },
+        # Annual thresholds (gov.uk/repaying-your-student-loan/what-you-pay).
+        # Plan 5 repayments commence April 2026 (2026-27 tax year).
+        "student_loan_thresholds": {
+            "plan1": (24990.0, 0.09),
+            "plan2": (27295.0, 0.09),
+            "plan4": (31395.0, 0.09),
+            "plan5": (25000.0, 0.09),
+        },
+    },
+    "2025-26": {
+        "dividend_rates": {
+            "basic": 0.0875,
+            "higher": 0.3375,
+            "additional": 0.3935,
+        },
+        "scottish_bands": {
+            "starter": 2827.0,       # £12,571 - £15,397 (19%)
+            "basic": 12094.0,        # £15,398 - £27,491 (20%)
+            "intermediate": 16171.0, # £27,492 - £43,662 (21%)
+            "higher": 31338.0,       # £43,663 - £75,000 (42%)
+            "advanced": 62710.0,     # £75,001 - £125,140 (45%)
+        },
+        "student_loan_thresholds": {
+            "plan1": (26065.0, 0.09),
+            "plan2": (28470.0, 0.09),
+            "plan4": (32745.0, 0.09),
+            "plan5": (25000.0, 0.09),
+        },
+    },
+    "2026-27": {
+        # Autumn Budget 2025 (+2pp basic & higher; additional unchanged).
+        "dividend_rates": {
+            "basic": 0.1075,
+            "higher": 0.3575,
+            "additional": 0.3935,
+        },
+        "scottish_bands": {
+            "starter": 3967.0,       # £12,571 - £16,537 (19%)
+            "basic": 12989.0,        # £16,538 - £29,526 (20%)
+            "intermediate": 14136.0, # £29,527 - £43,662 (21%)
+            "higher": 31338.0,       # £43,663 - £75,000 (42%)
+            "advanced": 62710.0,     # £75,001 - £125,140 (45%)
+        },
+        "student_loan_thresholds": {
+            "plan1": (26900.0, 0.09),
+            "plan2": (29385.0, 0.09),
+            "plan4": (33795.0, 0.09),
+            "plan5": (25000.0, 0.09),
+        },
+    },
+}
+
+
+def _resolve_tax_year_rates(tax_year: str) -> tuple[dict[str, Any], list[str]]:
+  """Returns year-specific tax rate tables and any fallback warnings."""
+  normalized = str(tax_year).strip()
+  if normalized in TAX_YEAR_RATES:
+    return TAX_YEAR_RATES[normalized], []
+  fallback_year = "2026-27" if normalized > "2026-27" else "2025-26"
+  return TAX_YEAR_RATES[fallback_year], [
+      f"Unrecognised tax year '{normalized}'; falling back to {fallback_year}"
+      " dividend rates, Scottish bands, and Student Loan thresholds."
+  ]
+
+
+def _compute_dividend_tax(
+    total_div_after_pa: float,
+    base_cursor: float,
+    extended_basic_limit: float,
+    extended_higher_limit: float,
+    div_rates: dict[str, float],
+) -> float:
+  """Computes UK dividend tax for dividends above the Personal Allowance."""
+  if total_div_after_pa <= 0:
+    return 0.0
+  div_allowance_used = min(total_div_after_pa, DIVIDEND_ALLOWANCE)
+  div_chargeable = max(0.0, total_div_after_pa - div_allowance_used)
+  if div_chargeable <= 0:
+    return 0.0
+
+  # The £500 Dividend Allowance still consumes rate-band space.
+  div_cursor = base_cursor + div_allowance_used
+  dividend_tax = 0.0
+  rem_div = div_chargeable
+
+  basic_rem = max(0.0, extended_basic_limit - div_cursor)
+  in_basic = min(rem_div, basic_rem)
+  dividend_tax += in_basic * div_rates["basic"]
+  rem_div -= in_basic
+  div_cursor += in_basic
+
+  higher_rem = max(0.0, extended_higher_limit - div_cursor)
+  in_higher = min(rem_div, higher_rem)
+  dividend_tax += in_higher * div_rates["higher"]
+  rem_div -= in_higher
+  div_cursor += in_higher
+
+  if rem_div > 0:
+    dividend_tax += rem_div * div_rates["additional"]
+  return dividend_tax
+
+
+def _compute_per_source_ftcr(
+    foreign_sources: Sequence[dict[str, Any]],
+    div_total_after_pa: float,
+    base_cursor: float,
+    extended_basic_limit: float,
+    extended_higher_limit: float,
+    div_rates: dict[str, float],
+) -> tuple[float, list[dict[str, Any]], list[str]]:
+  """Computes per-country/source FTCR per TIOPA 2010 s.36 and HMRC HS263.
+
+  Uses beneficial ordering (HMRC INTM165050): UK dividends and 0%-credit
+  foreign sources sit at the bottom of the dividend stack (absorbing any
+  remaining PA, the £500 Dividend Allowance, and lower bands first). Sources
+  with positive eligible credit are evaluated from highest effective foreign
+  credit rate descending against the top slice of the dividend stack.
+
+  Note: Inside the £100k-£125,140 Personal Allowance taper zone, full HS263
+  Working Sheet 1 also captures PA restoration when removing a foreign source.
+  Capping against UK dividend tax only is conservative (never overclaims) and
+  never binds for standard US 15% W-8BEN dividends because higher/additional
+  dividend rates (33.75%-39.35%) exceed 15%.
+  """
+  if not foreign_sources:
+    return 0.0, [], []
+
+  prepared: list[dict[str, Any]] = []
+  source_warnings: list[str] = []
+
+  for item in foreign_sources:
+    country = str(item.get("country", "USA")).strip().upper() or "UNKNOWN"
+    gross = max(0.0, float(item.get("gross_gbp", 0.0)))
+    withheld = max(0.0, float(item.get("foreign_tax_withheld_gbp", 0.0)))
+    raw_cap = item.get("treaty_rate_cap", 0.15)
+    treaty_cap = None if raw_cap is None else max(0.0, float(raw_cap))
+
+    if treaty_cap is not None:
+      max_treaty_credit = gross * treaty_cap
+      eligible_credit = min(withheld, max_treaty_credit)
+      if gross > 0 and withheld > max_treaty_credit + 1e-6:
+        if country in ("USA", "US"):
+          source_warnings.append(
+              f"Foreign dividend tax withheld for {country}"
+              f" (\\£{withheld:,.2f}) exceeds the {treaty_cap * 100:.0f}%"
+              " US-UK treaty rate. HMRC caps Foreign Tax Credit Relief at"
+              f" {treaty_cap * 100:.0f}%—ensure a valid W-8BEN is on file with"
+              " your equity broker."
+          )
+        else:
+          source_warnings.append(
+              f"Foreign dividend tax withheld for {country}"
+              f" (\\£{withheld:,.2f}) exceeds the {treaty_cap * 100:.0f}%"
+              " Double Taxation Agreement cap. HMRC restricts Foreign Tax"
+              f" Credit Relief to {treaty_cap * 100:.0f}%; reclaim excess"
+              " withholding from the overseas tax authority."
+          )
+    else:
+      eligible_credit = withheld
+
+    eff_rate = (eligible_credit / gross) if gross > 0 else 0.0
+    prepared.append({
+        "country": country,
+        "gross_gbp": gross,
+        "foreign_tax_withheld_gbp": withheld,
+        "treaty_rate_cap": treaty_cap,
+        "eligible_foreign_credit_gbp": eligible_credit,
+        "eff_rate": eff_rate,
+    })
+
+  positive = sorted(
+      [s for s in prepared if s["eligible_foreign_credit_gbp"] > 0],
+      key=lambda s: s["eff_rate"],
+      reverse=True,
+  )
+  zero_credit = [s for s in prepared if s["eligible_foreign_credit_gbp"] <= 0]
+
+  remaining_stack = max(0.0, div_total_after_pa)
+  breakdown: list[dict[str, Any]] = []
+  total_ftcr = 0.0
+
+  for s in positive:
+    slice_amt = min(s["gross_gbp"], remaining_stack)
+    tax_with = _compute_dividend_tax(
+        remaining_stack,
+        base_cursor,
+        extended_basic_limit,
+        extended_higher_limit,
+        div_rates,
+    )
+    tax_without = _compute_dividend_tax(
+        remaining_stack - slice_amt,
+        base_cursor,
+        extended_basic_limit,
+        extended_higher_limit,
+        div_rates,
+    )
+    uk_tax_attributable = round(max(0.0, tax_with - tax_without), 2)
+    ftcr_allowed = round(
+        min(s["eligible_foreign_credit_gbp"], uk_tax_attributable), 2
+    )
+    remaining_stack = max(0.0, remaining_stack - slice_amt)
+    total_ftcr += ftcr_allowed
+    breakdown.append({
+        "country": s["country"],
+        "gross_gbp": round(s["gross_gbp"], 2),
+        "foreign_tax_withheld_gbp": round(s["foreign_tax_withheld_gbp"], 2),
+        "treaty_rate_cap": s["treaty_rate_cap"],
+        "eligible_foreign_credit_gbp": round(
+            s["eligible_foreign_credit_gbp"], 2
+        ),
+        "uk_dividend_tax_attributable_gbp": uk_tax_attributable,
+        "ftcr_claimed_gbp": ftcr_allowed,
+    })
+
+  for s in zero_credit:
+    breakdown.append({
+        "country": s["country"],
+        "gross_gbp": round(s["gross_gbp"], 2),
+        "foreign_tax_withheld_gbp": round(s["foreign_tax_withheld_gbp"], 2),
+        "treaty_rate_cap": s["treaty_rate_cap"],
+        "eligible_foreign_credit_gbp": 0.0,
+        "uk_dividend_tax_attributable_gbp": 0.0,
+        "ftcr_claimed_gbp": 0.0,
+    })
+
+  return round(total_ftcr, 2), breakdown, source_warnings
+
 PENSION_STANDARD_AA = 60000.0
 PENSION_THRESHOLD_INCOME_LIMIT = 200000.0
 PENSION_ADJUSTED_INCOME_LIMIT = 260000.0
@@ -406,6 +650,7 @@ def compute_non_savings_tax(
     basic_band_limit: float,
     higher_band_limit: float,
     region: str,
+    tax_year: str = "2025-26",
 ) -> tuple[float, list[dict[str, Any]]]:
   """Computes UK or Scottish Income Tax on non-savings income."""
   if taxable_non_savings <= 0:
@@ -415,15 +660,16 @@ def compute_non_savings_tax(
   total_tax = 0.0
 
   if region == "scotland":
-    # 2025-26 Scottish bands (widths above PA before basic-rate extension)
+    year_cfg, _ = _resolve_tax_year_rates(tax_year)
+    sb = year_cfg["scottish_bands"]
     # Extended by Gift Aid / RAS pension just like rUK
     extension = basic_band_limit - RUK_BASIC_BAND
     bands = [
-        ("Starter Rate (19%)", 2306.0, 0.19),
-        ("Basic Rate (20%)", 11685.0, 0.20),
-        ("Intermediate Rate (21%)", 17101.0 + extension, 0.21),
-        ("Higher Rate (42%)", 31338.0, 0.42),
-        ("Advanced Rate (45%)", 62710.0, 0.45),
+        ("Starter Rate (19%)", sb["starter"], 0.19),
+        ("Basic Rate (20%)", sb["basic"], 0.20),
+        ("Intermediate Rate (21%)", sb["intermediate"] + extension, 0.21),
+        ("Higher Rate (42%)", sb["higher"], 0.42),
+        ("Advanced Rate (45%)", sb["advanced"], 0.45),
         ("Top Rate (48%)", float("inf"), 0.48),
     ]
   else:
@@ -455,6 +701,7 @@ def compute_non_savings_tax(
 def calculate_self_assessment(data: dict[str, Any]) -> dict[str, Any]:
   """Runs full UK Self Assessment tax calculation from structured input dict."""
   tax_year = data.get("tax_year", "2025-26")
+  year_cfg, year_warnings = _resolve_tax_year_rates(tax_year)
   region = data.get("region", "ruk").lower()
 
   p60_pay = float(data.get("p60_pay", 0.0))
@@ -476,11 +723,46 @@ def calculate_self_assessment(data: dict[str, Any]) -> dict[str, Any]:
   net_rental_profit = max(0.0, rental_gross_income - rental_expenses)
 
   uk_dividends = float(data.get("uk_dividends", 0.0))
-  foreign_dividends_gbp = float(data.get("foreign_dividends_gbp", 0.0))
-  foreign_tax_withheld_gbp = float(
+  raw_foreign_sources = data.get("foreign_dividend_sources")
+  scalar_foreign_dividends_gbp = float(data.get("foreign_dividends_gbp", 0.0))
+  scalar_foreign_tax_withheld_gbp = float(
       data.get("foreign_dividend_tax_withheld_gbp", 0.0)
   )
   has_valid_w8ben = bool(data.get("has_valid_w8ben", True))
+
+  if raw_foreign_sources:
+    if scalar_foreign_dividends_gbp > 0 or scalar_foreign_tax_withheld_gbp > 0:
+      raise ValueError(
+          "Provide either 'foreign_dividend_sources' or scalar"
+          " 'foreign_dividends_gbp'/'foreign_dividend_tax_withheld_gbp', not"
+          " both (avoids double-counting)."
+      )
+    foreign_dividend_sources = list(raw_foreign_sources)
+    foreign_dividends_gbp = sum(
+        max(0.0, float(s.get("gross_gbp", 0.0)))
+        for s in foreign_dividend_sources
+    )
+    foreign_tax_withheld_gbp = sum(
+        max(0.0, float(s.get("foreign_tax_withheld_gbp", 0.0)))
+        for s in foreign_dividend_sources
+    )
+  else:
+    foreign_dividends_gbp = scalar_foreign_dividends_gbp
+    foreign_tax_withheld_gbp = scalar_foreign_tax_withheld_gbp
+    # HMRC caps US dividend FTCR at the 15% treaty rate even if a lapsed
+    # W-8BEN caused 30% broker withholding; excess 15% must be reclaimed from
+    # the IRS/broker rather than HMRC.
+    _ = has_valid_w8ben
+    foreign_dividend_sources = (
+        [{
+            "country": "USA",
+            "gross_gbp": foreign_dividends_gbp,
+            "foreign_tax_withheld_gbp": foreign_tax_withheld_gbp,
+            "treaty_rate_cap": 0.15,
+        }]
+        if foreign_dividends_gbp > 0
+        else []
+    )
 
   child_benefit_received = float(data.get("child_benefit_received", 0.0))
   student_loan_plan = str(data.get("student_loan_plan", "none")).lower()
@@ -530,7 +812,11 @@ def calculate_self_assessment(data: dict[str, Any]) -> dict[str, Any]:
 
   # 4. Non-Savings Tax & Section 24 Finance Tax Reduction (SA105 Box 44)
   non_savings_tax, non_savings_bands = compute_non_savings_tax(
-      taxable_non_savings, extended_basic_limit, extended_higher_limit, region
+      taxable_non_savings,
+      extended_basic_limit,
+      extended_higher_limit,
+      region,
+      tax_year=tax_year,
   )
   eligible_finance_costs = min(
       rental_mortgage_interest, net_rental_profit, taxable_non_savings
@@ -575,45 +861,28 @@ def calculate_self_assessment(data: dict[str, Any]) -> dict[str, Any]:
   else:
     cursor += taxable_savings_before_psa
 
-  # 6. Dividend Tax & Foreign Tax Credit Relief (SA106)
-  # Note: The £500 Dividend Allowance still consumes band space
+  # 6. Dividend Tax & Per-Country Foreign Tax Credit Relief (SA106 / HS263)
+  # Note: The £500 Dividend Allowance still consumes band space.
   div_total_after_pa = taxable_dividends_before_allowance
   div_allowance_used = min(div_total_after_pa, DIVIDEND_ALLOWANCE)
-  div_chargeable = max(0.0, div_total_after_pa - div_allowance_used)
+  div_base_cursor = taxable_non_savings + taxable_savings_before_psa
+  div_rates = year_cfg["dividend_rates"]
 
-  # Advance cursor by the £500 dividend allowance
-  div_cursor = (
-      taxable_non_savings + taxable_savings_before_psa + div_allowance_used
+  dividend_tax_gross = _compute_dividend_tax(
+      div_total_after_pa,
+      div_base_cursor,
+      extended_basic_limit,
+      extended_higher_limit,
+      div_rates,
   )
-  div_basic_rate = 0.0875
-  div_higher_rate = 0.3375
-  div_additional_rate = 0.3935
-
-  dividend_tax_gross = 0.0
-  if div_chargeable > 0:
-    rem_div = div_chargeable
-    basic_rem = max(0.0, extended_basic_limit - div_cursor)
-    in_basic = min(rem_div, basic_rem)
-    dividend_tax_gross += in_basic * div_basic_rate
-    rem_div -= in_basic
-    div_cursor += in_basic
-
-    higher_rem = max(0.0, extended_higher_limit - div_cursor)
-    in_higher = min(rem_div, higher_rem)
-    dividend_tax_gross += in_higher * div_higher_rate
-    rem_div -= in_higher
-    div_cursor += in_higher
-
-    if rem_div > 0:
-      dividend_tax_gross += rem_div * div_additional_rate
-
-  # Foreign Tax Credit Relief (FTCR) on Foreign Dividends (capped at 15% treaty)
-  max_treaty_credit = foreign_dividends_gbp * (
-      0.15 if has_valid_w8ben else 0.15
+  ftcr_claimed, ftcr_breakdown, ftcr_warnings = _compute_per_source_ftcr(
+      foreign_dividend_sources,
+      div_total_after_pa,
+      div_base_cursor,
+      extended_basic_limit,
+      extended_higher_limit,
+      div_rates,
   )
-  eligible_foreign_credit = min(foreign_tax_withheld_gbp, max_treaty_credit)
-  # FTCR cannot exceed UK dividend tax attributable to foreign dividends
-  ftcr_claimed = min(eligible_foreign_credit, dividend_tax_gross)
   net_dividend_tax = max(0.0, dividend_tax_gross - ftcr_claimed)
 
   # 7. Pension Annual Allowance & Taper (£200k Threshold / £260k Adjusted)
@@ -659,12 +928,7 @@ def calculate_self_assessment(data: dict[str, Any]) -> dict[str, Any]:
     hicbc_charge = 0.0
 
   # 9. Student Loan & Postgraduate Loan Repayments
-  plan_thresholds = {
-      "plan1": (24990.0, 0.09),
-      "plan2": (27295.0, 0.09),
-      "plan4": (31395.0, 0.09),
-      "plan5": (25000.0, 0.09),
-  }
+  plan_thresholds = year_cfg["student_loan_thresholds"]
   # Unearned income only counts towards Student Loan if > £2,000
   unearned_income = net_rental_profit + uk_interest + total_dividends
   sl_assessable_income = (
@@ -759,7 +1023,7 @@ def calculate_self_assessment(data: dict[str, Any]) -> dict[str, Any]:
       else 0.0
   )
 
-  warnings: list[str] = []
+  warnings: list[str] = list(year_warnings)
   if late_april_rsu_pay > 0:
     warnings.append(
         "Included 1 March - 5 April RSU vest income from the late-April"
@@ -780,15 +1044,7 @@ def calculate_self_assessment(data: dict[str, Any]) -> dict[str, Any]:
         " providing a 20% basic-rate tax reduction"
         f" (-\\£{section24_applied:,.2f})."
     )
-  if (
-      foreign_dividends_gbp > 0
-      and foreign_tax_withheld_gbp > foreign_dividends_gbp * 0.16
-  ):
-    warnings.append(
-        "Foreign dividend tax withheld exceeds the 15% US-UK treaty rate. HMRC"
-        " caps Foreign Tax Credit Relief at 15%—ensure a valid W-8BEN is on"
-        " file with Morgan Stanley / Charles Schwab."
-    )
+  warnings.extend(ftcr_warnings)
   has_bed_and_breakfast = False
   for d in matched_disposals:
     for note in d.match_breakdown:
@@ -831,6 +1087,7 @@ def calculate_self_assessment(data: dict[str, Any]) -> dict[str, Any]:
           "dividend_allowance_used_gbp": round(div_allowance_used, 2),
           "dividend_tax_gross_gbp": round(dividend_tax_gross, 2),
           "foreign_tax_credit_relief_gbp": round(ftcr_claimed, 2),
+          "foreign_dividend_ftcr_breakdown": ftcr_breakdown,
           "net_dividend_tax_gbp": round(net_dividend_tax, 2),
           "pension_aa_charge_gbp": pension_aa_charge,
           "hicbc_charge_gbp": hicbc_charge,
@@ -883,6 +1140,19 @@ def format_markdown_report(res: dict[str, Any]) -> str:
   cgt = res["capital_gains"]
   opt = res["optimiser"]
 
+  ftcr_breakdown = tax.get("foreign_dividend_ftcr_breakdown", [])
+  if len(ftcr_breakdown) > 1:
+    ftcr_row = (
+        "| Less: Foreign Tax Credit Relief (SA106 per-country) |"
+        f" -\\£{tax['foreign_tax_credit_relief_gbp']:,.2f} | Per-source HS263"
+        " cap |"
+    )
+  else:
+    ftcr_row = (
+        "| Less: Foreign Tax Credit Relief (15% max) |"
+        f" -\\£{tax['foreign_tax_credit_relief_gbp']:,.2f} | SA106 US W-8BEN"
+        " credit |"
+    )
   lines = [
       (
           f"# UK Self Assessment Tax Calculation ({res['tax_year']} —"
@@ -979,11 +1249,7 @@ def format_markdown_report(res: dict[str, Any]) -> str:
           f"| Dividend Tax (Gross) | \\£{tax['dividend_tax_gross_gbp']:,.2f} |"
           f" Allowance used: \\£{tax['dividend_allowance_used_gbp']:,.2f} |"
       ),
-      (
-          "| Less: Foreign Tax Credit Relief (15% max) |"
-          f" -\\£{tax['foreign_tax_credit_relief_gbp']:,.2f} | SA106 US W-8BEN"
-          " credit |"
-      ),
+      ftcr_row,
       (
           "| Pension Annual Allowance Charge |"
           f" \\£{tax['pension_aa_charge_gbp']:,.2f} | SA101 Additional Info |"
@@ -1018,6 +1284,23 @@ def format_markdown_report(res: dict[str, Any]) -> str:
           " = HMRC Refund Owed to Taxpayer |"
       ),
       "",
+  ]
+  if len(ftcr_breakdown) > 1:
+    lines.extend(["### SA106 Per-Country FTCR Breakdown", ""])
+    for src in ftcr_breakdown:
+      cap_note = (
+          f"{src['treaty_rate_cap'] * 100:.0f}% treaty cap"
+          if src["treaty_rate_cap"] is not None
+          else "no treaty cap"
+      )
+      lines.append(
+          f"- **{src['country']}**: Gross `\\£{src['gross_gbp']:,.2f}` |"
+          f" Withheld `\\£{src['foreign_tax_withheld_gbp']:,.2f}` ({cap_note})"
+          f" | UK tax attributable `\\£{src['uk_dividend_tax_attributable_gbp']:,.2f}`"
+          f" | FTCR claimed `\\£{src['ftcr_claimed_gbp']:,.2f}`"
+      )
+    lines.append("")
+  lines.extend([
       "## 3. Capital Gains Tax & Section 104 Pool (SA108)",
       "",
       (
@@ -1046,7 +1329,7 @@ def format_markdown_report(res: dict[str, Any]) -> str:
           f" `\\£{pen['total_pension_input_gbp']:,.2f}` | **Remaining Unused"
           f" AA**: `\\£{pen['remaining_unused_aa_gbp']:,.2f}`"
       ),
-  ]
+  ])
   if opt["gross_pension_or_gift_aid_to_restore_full_pa_gbp"] > 0:
     lines.append(
         "- **60% Personal Allowance Taper Mitigation**: Contributing"
